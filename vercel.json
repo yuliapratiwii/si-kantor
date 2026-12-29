@@ -17,7 +17,7 @@
   "env": {
     "APP_NAME": "SI Perkantoran BPS Lubuklinggau",
     "APP_ENV": "production",
-    "APP_DEBUG": "false",
+    "APP_DEBUG": "true",
     "APP_LOCALE": "id",
     "VERCEL": "1",
     "DB_CONNECTION": "pgsql",

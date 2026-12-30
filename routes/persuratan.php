@@ -8,6 +8,7 @@ use App\Http\Controllers\Persuratan\RegisterSuratController;
 use App\Http\Controllers\Persuratan\SuratKeluarController;
 use App\Http\Controllers\Persuratan\SuratMasukController;
 use App\Http\Controllers\Persuratan\SuratTugasController;
+use App\Http\Controllers\Persuratan\TautanController;
 use App\Http\Controllers\PreviewDrafController;
 use App\Http\Controllers\SpdDokumenController;
 use App\Http\Controllers\SuratKeluarDokumenController;
@@ -74,6 +75,12 @@ Route::prefix('persuratan')->name('persuratan.')->group(function () {
     Route::get('/pengaturan', [PengaturanController::class, 'edit'])->name('pengaturan.edit');
     Route::put('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
     Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit-log.index');
+
+    // Portal Tautan & Dokumen Lainnya
+    Route::get('/tautan', [TautanController::class, 'index'])->name('tautan.index');
+    Route::post('/tautan', [TautanController::class, 'store'])->name('tautan.store');
+    Route::put('/tautan/{tautan}', [TautanController::class, 'update'])->name('tautan.update');
+    Route::delete('/tautan/{tautan}', [TautanController::class, 'destroy'])->name('tautan.destroy');
 });
 
 // Dokumen Cetak / PDF / DOCX & Preview (nama route dipertahankan agar kompatibel dengan view/controller dokumen)

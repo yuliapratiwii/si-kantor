@@ -61,6 +61,41 @@ class PenomoranService
         return $this->applyTemplate($template, $nextStr, $satker, $kode, $tahun);
     }
 
+    public function pratinjauSisipan(string $jenis, int $nomorUrut, ?string $kodeArsip = null, ?int $tahun = null): string
+    {
+        $tahun ??= (int) Pengaturan::getValue('tahun_aktif', (string) now()->year);
+        $kode = trim((string) $kodeArsip) !== '' ? trim((string) $kodeArsip) : 'KODE';
+        $jenisUrutan = $this->resolveJenisUrutan($jenis);
+        $huruf = $this->nextSisipanHuruf($jenisUrutan, $tahun, $nomorUrut);
+
+        return $this->formatNomor($jenis, $nomorUrut, $kode, $tahun, $huruf);
+    }
+
+    public function nextSisipanHuruf(string $jenisUrutan, int $tahun, int $nomorUrut): string
+    {
+        $existing = SuratKeluar::query()
+            ->where('jenis_urutan', $jenisUrutan)
+            ->where('tahun', $tahun)
+            ->where('nomor_urut', $nomorUrut)
+            ->pluck('nomor_lengkap');
+
+        $used = [];
+        $pattern = '/(?:^|[-\\/])0*' . $nomorUrut . '([A-Z]+)\\//';
+        foreach ($existing as $nomor) {
+            if (preg_match($pattern, (string) $nomor, $m)) {
+                $used[strtoupper($m[1])] = true;
+            }
+        }
+
+        foreach (range('A', 'Z') as $letter) {
+            if (! isset($used[$letter])) {
+                return $letter;
+            }
+        }
+
+        throw new InvalidArgumentException("Batas huruf sisipan (A-Z) untuk nomor {$nomorUrut} sudah penuh.");
+    }
+
     public function terbitkanSuratKeluar(array $data, int $userId, ?string $ip = null): SuratKeluar
     {
         $jenis = $data['jenis'] ?? 'Lainnya';
@@ -68,12 +103,84 @@ class PenomoranService
         $tanggalSurat = isset($data['tanggal_surat']) ? Carbon::parse($data['tanggal_surat']) : now();
         $tahun = (int) ($data['tahun'] ?? $tanggalSurat->year);
         $kodeArsip = strtoupper(trim((string) ($data['kode_arsip'] ?? 'UM.000')));
+        $pakaiUlangId = ! empty($data['pakai_ulang_id']) ? (int) $data['pakai_ulang_id'] : null;
+        $sisipanNomor = ! empty($data['sisipan_nomor']) ? (int) $data['sisipan_nomor'] : null;
 
-        $this->ensureSequenceRow($jenisUrutan, $tahun);
+        if (! $pakaiUlangId && ! $sisipanNomor) {
+            $this->ensureSequenceRow($jenisUrutan, $tahun);
+        }
 
-        return DB::transaction(function () use ($data, $jenis, $jenisUrutan, $tanggalSurat, $tahun, $kodeArsip, $userId, $ip) {
-            $urut = $this->nextSequence($jenisUrutan, $tahun);
-            $nomorLengkap = $this->formatNomor($jenis, $urut, $kodeArsip, $tahun);
+        return DB::transaction(function () use ($data, $jenis, $jenisUrutan, $tanggalSurat, $tahun, $kodeArsip, $pakaiUlangId, $sisipanNomor, $userId, $ip) {
+            if ($pakaiUlangId) {
+                $voidSurat = SuratKeluar::query()->whereKey($pakaiUlangId)->lockForUpdate()->firstOrFail();
+                if ($voidSurat->status !== SuratKeluar::STATUS_VOID) {
+                    throw new InvalidArgumentException('Hanya nomor berstatus VOID yang dapat dipakai ulang.');
+                }
+                if ($voidSurat->jenis_urutan !== $jenisUrutan || (int) $voidSurat->tahun !== $tahun) {
+                    throw new InvalidArgumentException('Jenis urutan atau tahun surat tidak sesuai dengan nomor VOID yang dipilih.');
+                }
+
+                $urut = (int) $voidSurat->nomor_urut;
+                $oldNomor = $voidSurat->nomor_lengkap;
+                $oldAlasan = $voidSurat->alasan_void;
+                $sisipanSuffix = null;
+                if (preg_match('/(?:^|[-\\/])0*' . $urut . '([A-Z]+)\\//', (string) $oldNomor, $m)) {
+                    $sisipanSuffix = $m[1];
+                }
+
+                $nomorLengkap = $this->formatNomor($jenis, $urut, $kodeArsip, $tahun, $sisipanSuffix);
+
+                $voidSurat->update([
+                    'jenis' => $jenis,
+                    'nomor_lengkap' => $nomorLengkap,
+                    'tanggal_surat' => $tanggalSurat->toDateString(),
+                    'alamat_tujuan' => $data['alamat_tujuan'] ?? null,
+                    'tempat_tujuan' => $data['tempat_tujuan'] ?? 'di tempat',
+                    'perihal' => $data['perihal'],
+                    'sifat' => $data['sifat'] ?? 'Biasa',
+                    'lampiran' => $data['lampiran'] ?? '-',
+                    'isi_surat' => $data['isi_surat'] ?? null,
+                    'penandatangan_jabatan' => $data['penandatangan_jabatan'] ?? 'Kepala BPS Kota Lubuk Linggau',
+                    'penandatangan_nama' => $data['penandatangan_nama'] ?? 'Uray Naviandi',
+                    'tembusan' => $data['tembusan'] ?? null,
+                    'kode_arsip' => $kodeArsip,
+                    'tanggal_kegiatan' => $data['tanggal_kegiatan'] ?? null,
+                    'penyusun_id' => $userId,
+                    'penyusun_nama' => $data['penyusun_nama'] ?? null,
+                    'status' => $data['status'] ?? SuratKeluar::STATUS_DRAF_NOMOR,
+                    'alasan_void' => null,
+                    'file_scan' => $data['file_scan'] ?? null,
+                ]);
+
+                AuditLog::record(
+                    'PAKAI_ULANG_VOID',
+                    'surat_keluar',
+                    $voidSurat->id,
+                    [
+                        'nomor_lama' => $oldNomor,
+                        'nomor_baru' => $nomorLengkap,
+                        'alasan_void_sebelumnya' => $oldAlasan,
+                    ],
+                    $userId,
+                    $ip
+                );
+
+                return $voidSurat->fresh();
+            }
+
+            if ($sisipanNomor !== null) {
+                if ($sisipanNomor < 1) {
+                    throw new InvalidArgumentException('Nomor urut sisipan minimal 1.');
+                }
+                $huruf = $this->nextSisipanHuruf($jenisUrutan, $tahun, $sisipanNomor);
+                $urut = $sisipanNomor;
+                $nomorLengkap = $this->formatNomor($jenis, $urut, $kodeArsip, $tahun, $huruf);
+                $auditAction = 'TERBITKAN_NOMOR_SISIPAN';
+            } else {
+                $urut = $this->nextSequence($jenisUrutan, $tahun);
+                $nomorLengkap = $this->formatNomor($jenis, $urut, $kodeArsip, $tahun);
+                $auditAction = 'TERBITKAN_NOMOR';
+            }
 
             $surat = SuratKeluar::query()->create([
                 'jenis' => $jenis,
@@ -100,7 +207,7 @@ class PenomoranService
             ]);
 
             AuditLog::record(
-                'TERBITKAN_NOMOR',
+                $auditAction,
                 'surat_keluar',
                 $surat->id,
                 [
@@ -429,11 +536,14 @@ class PenomoranService
         return $next;
     }
 
-    public function formatNomor(string $jenis, int $urut, string $kodeArsip, int $tahun): string
+    public function formatNomor(string $jenis, int $urut, string $kodeArsip, int $tahun, ?string $sisipanHuruf = null): string
     {
         $satker = Pengaturan::getValue('kode_satker', '16740');
         $digit = max(1, (int) Pengaturan::getValue('digit_urut', '3'));
         $urutStr = str_pad((string) $urut, $digit, '0', STR_PAD_LEFT);
+        if ($sisipanHuruf !== null && $sisipanHuruf !== '') {
+            $urutStr .= strtoupper($sisipanHuruf);
+        }
 
         return $this->applyTemplate($this->getTemplateForJenis($jenis), $urutStr, $satker, $kodeArsip, $tahun);
     }

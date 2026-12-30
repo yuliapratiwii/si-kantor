@@ -84,7 +84,7 @@ class SuratKeluarController extends Controller
         ), 'surat-keluar-' . date('Y-m-d') . '.xlsx');
     }
 
-    public function create(PenomoranService $penomoran): View
+    public function create(Request $request, PenomoranService $penomoran): View
     {
         $this->authorize('create', SuratKeluar::class);
 
@@ -93,13 +93,23 @@ class SuratKeluarController extends Controller
         $jenisList = collect(SuratKeluar::JENIS_LIST)->except('Surat Tugas')->all();
         $defaultIsi = SuratKeluar::defaultIsiUntukJenis('Surat Undangan');
         $pratinjauNomor = $penomoran->pratinjauFormat('Surat Undangan', 'KODE', (int) now()->year);
+        $voidOptions = SuratKeluar::where('status', SuratKeluar::STATUS_VOID)
+            ->where('jenis', '!=', 'Surat Tugas')
+            ->orderByDesc('tahun')
+            ->orderByDesc('nomor_urut')
+            ->get();
+        $selectedVoid = $request->filled('pakai_ulang')
+            ? $voidOptions->firstWhere('id', $request->integer('pakai_ulang'))
+            : null;
 
         return view('persuratan.surat-keluar.create', compact(
             'kodeArsips',
             'users',
             'jenisList',
             'defaultIsi',
-            'pratinjauNomor'
+            'pratinjauNomor',
+            'voidOptions',
+            'selectedVoid'
         ));
     }
 
@@ -123,7 +133,18 @@ class SuratKeluarController extends Controller
             'penandatangan_jabatan' => ['nullable', 'string', 'max:120'],
             'penandatangan_nama' => ['nullable', 'string', 'max:150'],
             'tembusan' => ['nullable', 'string'],
+            'mode_nomor' => ['nullable', 'in:otomatis,sisipan,pakai_ulang'],
+            'sisipan_nomor' => ['nullable', 'integer', 'min:1', 'required_if:mode_nomor,sisipan'],
+            'pakai_ulang_id' => ['nullable', 'integer', 'exists:surat_keluar,id', 'required_if:mode_nomor,pakai_ulang'],
         ]);
+
+        $mode = $validated['mode_nomor'] ?? 'otomatis';
+        if ($mode !== 'sisipan') {
+            unset($validated['sisipan_nomor']);
+        }
+        if ($mode !== 'pakai_ulang') {
+            unset($validated['pakai_ulang_id']);
+        }
 
         if (! $buatDokumen) {
             unset(
@@ -137,7 +158,11 @@ class SuratKeluarController extends Controller
             );
         }
 
-        $surat = $penomoran->terbitkanSuratKeluar($validated, Auth::id(), $request->ip());
+        try {
+            $surat = $penomoran->terbitkanSuratKeluar($validated, Auth::id(), $request->ip());
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->withErrors(['mode_nomor' => $e->getMessage()]);
+        }
 
         return redirect()
             ->route('persuratan.surat-keluar.show', $surat)
@@ -260,9 +285,28 @@ class SuratKeluarController extends Controller
         $kode = (string) ($request->input('kode_arsip') ?: 'KODE');
         $tgl = $request->input('tanggal_surat');
         $tahun = $tgl ? Carbon::parse($tgl)->year : (int) now()->year;
+        $mode = (string) $request->input('mode_nomor', 'otomatis');
+
+        if ($mode === 'sisipan' && $request->filled('sisipan_nomor')) {
+            $nomor = $penomoran->pratinjauSisipan($jenis, max(1, $request->integer('sisipan_nomor')), $kode, $tahun);
+        } elseif ($mode === 'pakai_ulang' && $request->filled('pakai_ulang_id')) {
+            $voidSurat = SuratKeluar::where('status', SuratKeluar::STATUS_VOID)->find($request->integer('pakai_ulang_id'));
+            if ($voidSurat) {
+                $urut = (int) $voidSurat->nomor_urut;
+                $suffix = null;
+                if (preg_match('/(?:^|[-\\/])0*' . $urut . '([A-Z]+)\\//', (string) $voidSurat->nomor_lengkap, $m)) {
+                    $suffix = $m[1];
+                }
+                $nomor = $penomoran->formatNomor($jenis, $urut, $kode, (int) $voidSurat->tahun, $suffix);
+            } else {
+                $nomor = $penomoran->pratinjauFormat($jenis, $kode, $tahun);
+            }
+        } else {
+            $nomor = $penomoran->pratinjauFormat($jenis, $kode, $tahun);
+        }
 
         return response()->json([
-            'nomor' => $penomoran->pratinjauFormat($jenis, $kode, $tahun),
+            'nomor' => $nomor,
             'has_template' => SuratKeluar::hasDokumenTemplate($jenis),
             'default_isi' => SuratKeluar::defaultIsiUntukJenis($jenis),
         ]);

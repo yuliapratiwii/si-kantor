@@ -121,12 +121,47 @@
             </div>
         </div>
 
-        <div class="card" style="height:fit-content;">
-            <div class="card-title">Pratinjau Nomor Surat</div>
+        <div class="card" style="height:fit-content; display:flex; flex-direction:column; gap:14px;">
+            <div class="card-title" style="margin-bottom:0;">Pratinjau &amp; Mode Nomor</div>
             <div style="padding:14px; border-radius:10px; background:var(--info-bg); border:1px solid #bfdbfe;">
                 <div id="sk-nomor-preview" class="font-mono" style="font-size:16px; font-weight:700; color:#1e3a8a; word-break:break-all;">{{ $pratinjauNomor }}</div>
-                <div style="font-size:12px; color:#1e40af; margin-top:8px;">Estimasi nomor urut berikutnya. Nomor resmi dikunci saat diterbitkan.</div>
+                <div id="sk-nomor-hint" style="font-size:12px; color:#1e40af; margin-top:8px;">Estimasi nomor urut berikutnya. Nomor resmi dikunci saat diterbitkan.</div>
             </div>
+
+            @php
+                $initMode = old('mode_nomor', $selectedVoid ? 'pakai_ulang' : 'otomatis');
+            @endphp
+            <div class="form-group">
+                <label>Mode Penomoran</label>
+                <select name="mode_nomor" id="sk-mode-nomor" class="form-control" onchange="toggleModeNomor()">
+                    <option value="otomatis" @selected($initMode === 'otomatis')>Nomor Urut Otomatis</option>
+                    <option value="sisipan" @selected($initMode === 'sisipan')>Sisip Nomor Terlewat (40A, 40B, ...)</option>
+                    @if($voidOptions->isNotEmpty())
+                        <option value="pakai_ulang" @selected($initMode === 'pakai_ulang')>Pakai Ulang Nomor VOID ({{ $voidOptions->count() }})</option>
+                    @endif
+                </select>
+            </div>
+
+            <div id="sk-sisipan-wrap" class="form-group" style="display:{{ $initMode === 'sisipan' ? 'flex' : 'none' }};">
+                <label>Sisip Setelah Nomor Urut *</label>
+                <input type="number" name="sisipan_nomor" id="sk-sisipan-nomor" value="{{ old('sisipan_nomor') }}" min="1" class="form-control" placeholder="mis. 40" oninput="refreshNomorPreview()">
+                <span style="font-size:11.5px; color:#64748b;">Huruf sisipan (A, B, C, ...) dipilih otomatis setelah nomor tersebut.</span>
+            </div>
+
+            @if($voidOptions->isNotEmpty())
+            <div id="sk-void-wrap" class="form-group" style="display:{{ $initMode === 'pakai_ulang' ? 'flex' : 'none' }};">
+                <label>Pilih Nomor VOID *</label>
+                <select name="pakai_ulang_id" id="sk-void-id" class="form-control" onchange="refreshNomorPreview()">
+                    <option value="">-- Pilih Nomor VOID --</option>
+                    @foreach($voidOptions as $vo)
+                        <option value="{{ $vo->id }}" data-jenis="{{ $vo->jenis }}" data-tahun="{{ $vo->tahun }}" @selected((string) old('pakai_ulang_id', $selectedVoid?->id) === (string) $vo->id)>
+                            {{ $vo->nomor_lengkap }} ({{ $vo->jenis }} · {{ $vo->tahun }})
+                        </option>
+                    @endforeach
+                </select>
+                <span style="font-size:11.5px; color:#64748b;">Jenis &amp; tahun surat harus sesuai kelompok urutan nomor VOID yang dipilih.</span>
+            </div>
+            @endif
         </div>
     </div>
 </form>
@@ -137,20 +172,46 @@ function toggleDokumenSection() {
     document.getElementById('sk-dok-section').style.display = checked ? 'flex' : 'none';
 }
 
+function toggleModeNomor() {
+    const mode = document.getElementById('sk-mode-nomor').value;
+    const sisipanWrap = document.getElementById('sk-sisipan-wrap');
+    const voidWrap = document.getElementById('sk-void-wrap');
+    if (sisipanWrap) sisipanWrap.style.display = mode === 'sisipan' ? 'flex' : 'none';
+    if (voidWrap) voidWrap.style.display = mode === 'pakai_ulang' ? 'flex' : 'none';
+    refreshNomorPreview();
+}
+
 async function refreshNomorPreview() {
     const jenis = document.getElementById('sk-jenis').value;
     const kode = document.getElementById('sk-kode').value || 'KODE';
     const tanggal = document.getElementById('sk-tanggal').value;
+    const mode = document.getElementById('sk-mode-nomor')?.value || 'otomatis';
+    const sisipanNomor = document.getElementById('sk-sisipan-nomor')?.value || '';
+    const pakaiUlangId = document.getElementById('sk-void-id')?.value || '';
+
     const res = await fetch('{{ route("persuratan.surat-keluar.pratinjau-nomor") }}', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-        body: JSON.stringify({ jenis, kode_arsip: kode, tanggal_surat: tanggal })
+        body: JSON.stringify({
+            jenis,
+            kode_arsip: kode,
+            tanggal_surat: tanggal,
+            mode_nomor: mode,
+            sisipan_nomor: sisipanNomor,
+            pakai_ulang_id: pakaiUlangId
+        })
     });
     if (res.ok) {
         const data = await res.json();
         document.getElementById('sk-nomor-preview').textContent = data.nomor;
     }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('sk-mode-nomor')?.value !== 'otomatis') {
+        refreshNomorPreview();
+    }
+});
 
 async function previewDraf() {
     const form = document.getElementById('sk-form');

@@ -32,7 +32,7 @@
 
         <div>
             <button type="button" class="nav-group-btn" onclick="toggleSubmenu('persuratan-submenu', 'persuratan-arrow')">
-                <span>Persuratan</span>
+                <span>Administrasi &amp; Keuangan</span>
                 <span id="persuratan-arrow" style="font-size:11px;">{{ $persuratanOpen ? '▾' : '▸' }}</span>
             </button>
             <div id="persuratan-submenu" class="nav-submenu" style="display:{{ $persuratanOpen ? 'flex' : 'none' }};">
@@ -47,6 +47,9 @@
                 </a>
                 <a href="{{ route('persuratan.surat-tugas.index') }}" class="nav-subitem {{ request()->routeIs('persuratan.surat-tugas.*') ? 'active' : '' }}">
                     Surat Tugas &amp; SPD
+                </a>
+                <a href="{{ route('persuratan.tautan.index') }}" class="nav-subitem {{ request()->routeIs('persuratan.tautan.*') ? 'active' : '' }}">
+                    Portal Tautan &amp; Dokumen
                 </a>
                 <a href="{{ route('persuratan.kode-arsip.index') }}" class="nav-subitem {{ request()->routeIs('persuratan.kode-arsip.*') || request()->routeIs('persuratan.pengaturan.*') ? 'active' : '' }}">
                     {{ auth()->user()->isAdmin() ? 'Kode Arsip & Pengaturan' : 'Kode Arsip' }}

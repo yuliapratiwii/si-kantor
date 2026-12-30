@@ -21,6 +21,9 @@
                 <a href="{{ route('surat-keluar.docx', $suratKeluar) }}" class="dropdown-item">Unduh Word (.docx)</a>
             </div>
         </div>
+        @if($suratKeluar->status === App\Models\SuratKeluar::STATUS_VOID && auth()->user()->can('create', App\Models\SuratKeluar::class))
+            <a href="{{ route('persuratan.surat-keluar.create', ['pakai_ulang' => $suratKeluar->id]) }}" class="btn btn-primary">Pakai Ulang Nomor Ini</a>
+        @endif
         @can('void', $suratKeluar)
             <button type="button" class="btn btn-secondary" style="color:var(--warning); border-color:#fde68a;"
                 onclick="document.getElementById('void-show-modal').style.display='flex'">VOID Nomor</button>

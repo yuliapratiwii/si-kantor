@@ -5,6 +5,7 @@
 <title>Laporan Perjalanan Dinas · {{ $peserta->nama_lengkap }}</title>
 <style>
   @page { size: A4 portrait; margin: 18mm 18mm 18mm 18mm; }
+  * { box-sizing: border-box; }
   body {
     font-family: "DejaVu Sans", Arial, sans-serif;
     font-size: 10pt;
@@ -12,14 +13,18 @@
     color: #000000;
     margin: 0;
     padding: {{ !empty($isPdf) ? '0' : '24px' }};
-    background: {{ !empty($isPdf) ? '#ffffff' : '#f1f5f9' }};
+    background: {{ !empty($isPdf) ? '#ffffff' : '#e2e8f0' }};
   }
   .sheet {
-    max-width: 210mm;
-    margin: 0 auto;
+    width: {{ !empty($isPdf) ? '100%' : '210mm' }};
+    min-height: {{ !empty($isPdf) ? 'auto' : '297mm' }};
+    margin: {{ !empty($isPdf) ? '0' : '0 auto 24px auto' }};
     background: #ffffff;
-    padding: {{ !empty($isPdf) ? '0' : '18mm 18mm' }};
-    box-shadow: {{ !empty($isPdf) ? 'none' : '0 4px 20px rgba(0,0,0,.08)' }};
+    padding: {{ !empty($isPdf) ? '0' : '18mm' }};
+    box-shadow: {{ !empty($isPdf) ? 'none' : '0 4px 20px rgba(0,0,0,.12)' }};
+  }
+  .sheet + .sheet {
+    page-break-before: always;
   }
   h1.doc-title {
     text-align: center;
@@ -33,10 +38,13 @@
     border-collapse: collapse;
     margin-bottom: 14px;
     font-size: 10pt;
+    table-layout: fixed;
   }
   table.meta td {
     padding: 2px 4px;
     vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
   }
   table.meta td.lbl { width: 17%; }
   table.meta td.sep { width: 3%; text-align: center; }
@@ -70,9 +78,6 @@
     text-align: left;
     font-size: 10pt;
   }
-  .page-break {
-    page-break-before: always;
-  }
   table.dok-box {
     width: 100%;
     border-collapse: collapse;
@@ -104,7 +109,7 @@
   }
   @media print {
     body { background: #fff; padding: 0; }
-    .sheet { box-shadow: none; padding: 0; }
+    .sheet { width: auto; min-height: auto; box-shadow: none; padding: 0; margin: 0; }
     .no-print { display: none; }
   }
 </style>
@@ -125,7 +130,7 @@
 @endphp
 
 @if(empty($isPdf))
-<div class="no-print" style="max-width:210mm; margin:0 auto 12px auto; display:flex; justify-content:flex-end; gap:8px;">
+<div class="no-print" style="width:210mm; margin:0 auto 12px auto; display:flex; justify-content:flex-end; gap:8px;">
   <button onclick="window.print()" style="padding:8px 14px; background:#0b5cad; color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:600;">Cetak (Print)</button>
 </div>
 @endif
@@ -178,10 +183,10 @@
       NIP. {{ $nip }}
     </div>
   </div>
+</div>
 
-  @if(!empty($images))
-  <div class="page-break"></div>
-
+@if(!empty($images))
+<div class="sheet">
   <h1 class="doc-title">LAPORAN PERJALANAN DINAS</h1>
 
   <table class="meta">
@@ -214,7 +219,7 @@
       </tr>
     </tbody>
   </table>
-  @endif
 </div>
+@endif
 </body>
 </html>

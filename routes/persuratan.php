@@ -3,6 +3,7 @@
 use App\Http\Controllers\Persuratan\AuditLogController;
 use App\Http\Controllers\Persuratan\DashboardController;
 use App\Http\Controllers\Persuratan\KodeArsipController;
+use App\Http\Controllers\Persuratan\LpdController;
 use App\Http\Controllers\Persuratan\PengaturanController;
 use App\Http\Controllers\Persuratan\RegisterSuratController;
 use App\Http\Controllers\Persuratan\SuratKeluarController;
@@ -58,6 +59,8 @@ Route::prefix('persuratan')->name('persuratan.')->group(function () {
     Route::get('/surat-tugas/{peserta}/edit', [SuratTugasController::class, 'edit'])->name('surat-tugas.edit');
     Route::put('/surat-tugas/{peserta}', [SuratTugasController::class, 'update'])->name('surat-tugas.update');
     Route::delete('/surat-tugas/{peserta}', [SuratTugasController::class, 'destroy'])->name('surat-tugas.destroy');
+    Route::post('/surat-tugas/{peserta}/lpd', [LpdController::class, 'save'])->name('surat-tugas.lpd.save');
+    Route::delete('/surat-tugas/{peserta}/lpd/foto/{index}', [LpdController::class, 'deleteFoto'])->name('surat-tugas.lpd.delete-foto');
 
     // Register Surat
     Route::get('/register-surat', [RegisterSuratController::class, 'index'])->name('register.index');
@@ -95,6 +98,9 @@ Route::get('/persuratan/spd/{peserta}/docx', [SpdDokumenController::class, 'docx
 Route::get('/surat-tugas/{suratTugas}/cetak', [SuratTugasDokumenController::class, 'cetak'])->name('surat-tugas.cetak');
 Route::get('/surat-tugas/{suratTugas}/pdf', [SuratTugasDokumenController::class, 'pdf'])->name('surat-tugas.pdf');
 Route::get('/surat-tugas/{suratTugas}/docx', [SuratTugasDokumenController::class, 'docx'])->name('surat-tugas.docx');
+
+Route::get('/persuratan/lpd/{peserta}/cetak', [LpdController::class, 'cetak'])->name('lpd.cetak');
+Route::get('/persuratan/lpd/{peserta}/pdf', [LpdController::class, 'pdf'])->name('lpd.pdf');
 
 Route::get('/preview-draf/{key}', [PreviewDrafController::class, 'show'])->name('preview.draf');
 

@@ -67,17 +67,17 @@
 <div class="{{ $isPegawai ? 'grid-2' : '' }}">
     <div class="card">
         <div class="card-title">Informasi Surat Tugas</div>
-        <table>
-            <tr><th style="width:170px;">No. Surat Tugas</th><td class="font-mono">{{ $st?->suratKeluar?->nomor_lengkap ?? '-' }}</td></tr>
+        <table style="table-layout:fixed; width:100%;">
+            <tr><th style="width:170px;">No. Surat Tugas</th><td class="font-mono" style="word-break:break-word; overflow-wrap:anywhere;">{{ $st?->suratKeluar?->nomor_lengkap ?? '-' }}</td></tr>
             @if($isPegawai)
-                <tr><th>No. SPD</th><td class="font-mono">{{ $peserta->nomor_spd ?: '-' }}</td></tr>
+                <tr><th>No. SPD</th><td class="font-mono" style="word-break:break-word; overflow-wrap:anywhere;">{{ $peserta->nomor_spd ?: '-' }}</td></tr>
             @endif
             <tr><th>Peserta</th><td>{{ $peserta->nama_lengkap }} <span class="badge {{ $isPegawai ? 'badge-info' : 'badge-neutral' }}" style="margin-left:6px;">{{ $tipeLabel }}</span></td></tr>
             <tr><th>Jabatan</th><td>{{ $jabatanLabel }}</td></tr>
             <tr><th>Tanggal Surat</th><td>{{ $st?->suratKeluar?->tanggal_surat?->format('d M Y') ?? '-' }}</td></tr>
             <tr><th>Penandatangan</th><td>{{ $st?->penandatangan_nama }} ({{ $st?->penandatangan_jabatan }})</td></tr>
-            <tr><th>Uraian Tugas (Untuk)</th><td>{{ $st?->tugas }}</td></tr>
-            <tr><th>Menimbang</th><td style="white-space:pre-line;">{{ $st?->menimbang ?: '-' }}</td></tr>
+            <tr><th>Uraian Tugas (Untuk)</th><td style="word-break:break-word; overflow-wrap:anywhere;">{{ $st?->tugas }}</td></tr>
+            <tr><th>Menimbang</th><td style="white-space:pre-line; word-break:break-word; overflow-wrap:anywhere;">{{ $st?->menimbang ?: '-' }}</td></tr>
         </table>
     </div>
 
@@ -94,6 +94,86 @@
             <tr><th>Anggaran / MAK</th><td>{{ $st?->sumber_anggaran ?: '-' }} · <span class="font-mono">{{ $st?->mak ?: '-' }}</span></td></tr>
         </table>
     </div>
+    @endif
+</div>
+
+@php
+    $lpd = $peserta->laporanPerjalananDinas;
+    $canEditLpd = auth()->user()->isAdmin()
+        || (int) $peserta->user_id === (int) auth()->id()
+        || (int) ($st?->suratKeluar?->penyusun_id) === (int) auth()->id();
+@endphp
+
+<div class="card" style="margin-top:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+            <div class="card-title" style="margin-bottom:2px;">Laporan Perjalanan Dinas (LPD) &amp; Dokumentasi</div>
+            <div style="font-size:12.5px; color:#64748b;">Isi ringkasan hasil perjalanan dan sisipkan foto dokumentasi kegiatan agar LPD siap dicetak.</div>
+        </div>
+        @if($lpd)
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="{{ route('lpd.cetak', $peserta) }}" target="_blank" class="btn btn-secondary btn-sm">Preview / Cetak LPD</a>
+                <a href="{{ route('lpd.pdf', $peserta) }}" class="btn btn-primary btn-sm">Unduh PDF LPD</a>
+            </div>
+        @endif
+    </div>
+
+    @if($canEditLpd)
+        <form method="POST" action="{{ route('persuratan.surat-tugas.lpd.save', $peserta) }}" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:12px;">
+            @csrf
+            <div class="form-row-2">
+                <div class="form-group">
+                    <label>Tanggal Pelaksanaan</label>
+                    <input type="date" name="tanggal_pelaksanaan" value="{{ old('tanggal_pelaksanaan', $lpd?->tanggal_pelaksanaan?->format('Y-m-d') ?? $st?->tanggal_mulai?->format('Y-m-d')) }}" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>Sisipkan Foto Dokumentasi (bisa pilih lebih dari 1)</label>
+                    <input type="file" name="foto_dokumentasi[]" accept="image/*" multiple class="form-control">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Hasil Perjalanan Dinas *</label>
+                <textarea name="hasil_perjalanan" rows="4" class="form-control" placeholder="Tuliskan pelaksanaan kegiatan, temuan/hasil di lapangan, dan capaian..." required>{{ old('hasil_perjalanan', $lpd?->hasil_perjalanan) }}</textarea>
+            </div>
+            <div class="form-group">
+                <label>Tindak Lanjut / Catatan (Opsional)</label>
+                <textarea name="tindak_lanjut" rows="2" class="form-control" placeholder="Tindak lanjut atau catatan tambahan bila ada...">{{ old('tindak_lanjut', $lpd?->tindak_lanjut) }}</textarea>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary">Simpan LPD &amp; Dokumentasi</button>
+            </div>
+        </form>
+    @elseif($lpd)
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            <div><strong>Tanggal Pelaksanaan:</strong> {{ $lpd->tanggal_pelaksanaan?->format('d M Y') ?? '-' }}</div>
+            <div><strong>Hasil Perjalanan:</strong><br><span style="white-space:pre-line;">{{ $lpd->hasil_perjalanan }}</span></div>
+            @if($lpd->tindak_lanjut)
+                <div><strong>Tindak Lanjut:</strong><br><span style="white-space:pre-line;">{{ $lpd->tindak_lanjut }}</span></div>
+            @endif
+        </div>
+    @else
+        <div class="text-muted">Belum ada laporan perjalanan dinas yang diinput.</div>
+    @endif
+
+    @if($lpd && !empty($lpd->dokumentasi))
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+            <div style="font-weight:600; font-size:13px; margin-bottom:8px;">Foto Dokumentasi Tersimpan ({{ count($lpd->dokumentasi) }})</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px;">
+                @foreach($lpd->dokumentasi as $idx => $fotoPath)
+                    <div style="border:1px solid var(--border); border-radius:8px; padding:6px; background:#fff; display:flex; flex-direction:column; gap:6px;">
+                        <a href="{{ route('uploads.show', $fotoPath) }}" target="_blank">
+                            <img src="{{ route('uploads.show', $fotoPath) }}" alt="Dokumentasi {{ $idx + 1 }}" style="width:100%; height:110px; object-fit:cover; border-radius:6px;">
+                        </a>
+                        @if($canEditLpd)
+                            <form method="POST" action="{{ route('persuratan.surat-tugas.lpd.delete-foto', [$peserta, $idx]) }}" onsubmit="return confirm('Hapus foto dokumentasi ini?')">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="btn btn-danger btn-sm" style="width:100%;">Hapus Foto</button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
     @endif
 </div>
 @endsection

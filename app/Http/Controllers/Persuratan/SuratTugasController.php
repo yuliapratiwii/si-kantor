@@ -177,7 +177,7 @@ class SuratTugasController extends Controller
     {
         $this->authorize('view', $peserta);
 
-        $peserta->load(['suratTugas.suratKeluar', 'suratTugas.peserta.user', 'user']);
+        $peserta->load(['suratTugas.suratKeluar', 'suratTugas.peserta.user', 'user', 'laporanPerjalananDinas']);
 
         $batchIds = collect(session('batch_surat_tugas_ids', []))
             ->filter()

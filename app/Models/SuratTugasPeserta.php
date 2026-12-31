@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SuratTugasPeserta extends Model
 {
@@ -35,6 +36,11 @@ class SuratTugasPeserta extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function laporanPerjalananDinas(): HasOne
+    {
+        return $this->hasOne(LaporanPerjalananDinas::class, 'surat_tugas_peserta_id');
     }
 
     public function getNamaLengkapAttribute(): string

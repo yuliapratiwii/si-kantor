@@ -60,6 +60,7 @@ Route::prefix('persuratan')->name('persuratan.')->group(function () {
     Route::put('/surat-tugas/{peserta}', [SuratTugasController::class, 'update'])->name('surat-tugas.update');
     Route::delete('/surat-tugas/{peserta}', [SuratTugasController::class, 'destroy'])->name('surat-tugas.destroy');
     Route::post('/surat-tugas/{peserta}/lpd', [LpdController::class, 'save'])->name('surat-tugas.lpd.save');
+    Route::post('/surat-tugas/{peserta}/lpd/preview', [LpdController::class, 'preview'])->name('surat-tugas.lpd.preview');
     Route::delete('/surat-tugas/{peserta}/lpd/foto/{index}', [LpdController::class, 'deleteFoto'])->name('surat-tugas.lpd.delete-foto');
 
     // Register Surat

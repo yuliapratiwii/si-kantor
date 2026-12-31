@@ -37,6 +37,12 @@
                         <a href="{{ route('spd.pdf', $peserta) }}" class="dropdown-item">Unduh PDF SPD</a>
                         <a href="{{ route('spd.docx', $peserta) }}" class="dropdown-item">Unduh Word SPD (.docx)</a>
                     @endif
+                    @if($peserta->laporanPerjalananDinas)
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-label">LPD</div>
+                        <a href="{{ route('lpd.cetak', $peserta) }}" target="_blank" class="dropdown-item">Preview / Cetak LPD</a>
+                        <a href="{{ route('lpd.pdf', $peserta) }}" class="dropdown-item">Unduh PDF LPD</a>
+                    @endif
                 </div>
             </div>
         @endif
@@ -173,12 +179,33 @@
                 </div>
             </div>
 
-            <div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <button type="submit" class="btn btn-primary">Simpan LPD &amp; Dokumentasi</button>
+                <button type="button" class="btn btn-secondary" onclick="previewLpd()">Preview LPD (A4)</button>
             </div>
         </form>
 
         <script>
+        async function previewLpd() {
+            const tbody = document.getElementById('lpd-rincian-body');
+            const rows = [];
+            tbody.querySelectorAll('.lpd-row').forEach(tr => {
+                const jam = tr.querySelector('input[name*="[jam]"]')?.value || '';
+                const uraian = tr.querySelector('textarea[name*="[uraian]"]')?.value || '';
+                const keterangan = tr.querySelector('input[name*="[keterangan]"]')?.value || '-';
+                rows.push({ jam, uraian, keterangan });
+            });
+            const tgl = document.querySelector('input[name="tanggal_pelaksanaan"]')?.value || '';
+            const res = await fetch('{{ route("persuratan.surat-tugas.lpd.preview", $peserta) }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                body: JSON.stringify({ tanggal_pelaksanaan: tgl, rincian: rows })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                window.open(data.url, '_blank');
+            }
+        }
         function reindexLpdRows() {
             const rows = document.querySelectorAll('#lpd-rincian-body .lpd-row');
             rows.forEach((tr, idx) => {

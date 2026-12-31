@@ -7,9 +7,12 @@ use App\Models\AuditLog;
 use App\Models\LaporanPerjalananDinas;
 use App\Models\SuratTugasPeserta;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -101,6 +104,37 @@ class LpdController extends Controller
         }
 
         return back()->with('success', 'Foto dokumentasi berhasil dihapus.');
+    }
+
+    public function preview(Request $request, SuratTugasPeserta $peserta): JsonResponse
+    {
+        $peserta->load('suratTugas.suratKeluar', 'user', 'laporanPerjalananDinas');
+        $this->authorizeAccess($peserta);
+
+        $rincianInput = $request->input('rincian', []);
+        $rincian = collect(is_array($rincianInput) ? $rincianInput : [])
+            ->map(fn ($row) => [
+                'jam' => trim((string) ($row['jam'] ?? '')),
+                'uraian' => trim((string) ($row['uraian'] ?? '')),
+                'keterangan' => filled($row['keterangan'] ?? null) ? trim((string) $row['keterangan']) : '-',
+            ])
+            ->filter(fn ($row) => $row['jam'] !== '' || $row['uraian'] !== '')
+            ->values()
+            ->all();
+
+        $tglInput = $request->input('tanggal_pelaksanaan');
+        $lpd = new LaporanPerjalananDinas([
+            'tanggal_pelaksanaan' => $tglInput ? Carbon::parse($tglInput) : $peserta->suratTugas?->tanggal_mulai,
+            'rincian_kegiatan' => $rincian,
+            'dokumentasi' => $peserta->laporanPerjalananDinas?->dokumentasi ?? [],
+        ]);
+        $lpd->updated_at = now();
+
+        $html = view('lpd.cetak', ['peserta' => $peserta, 'lpd' => $lpd, 'isPreview' => true])->render();
+        $key = 'lpd_' . $peserta->id . '_' . (Auth::id() ?? 'guest');
+        Cache::put("sipada_preview_{$key}", $html, now()->addMinutes(15));
+
+        return response()->json(['url' => route('preview.draf', ['key' => $key])]);
     }
 
     public function cetak(SuratTugasPeserta $peserta): View

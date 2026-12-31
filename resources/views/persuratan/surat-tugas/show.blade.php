@@ -118,6 +118,16 @@
         @endif
     </div>
 
+    @php
+        $rincianRows = old('rincian', $lpd?->rincian_kegiatan ?? []);
+        if (empty($rincianRows)) {
+            $rincianRows = [
+                ['jam' => '08.00-08.30', 'uraian' => 'Perjalanan dari Kantor BPS Kota Lubuk Linggau menuju lokasi tujuan.', 'keterangan' => '-'],
+                ['jam' => '08.30-11.30', 'uraian' => '', 'keterangan' => '-'],
+            ];
+        }
+    @endphp
+
     @if($canEditLpd)
         <form method="POST" action="{{ route('persuratan.surat-tugas.lpd.save', $peserta) }}" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:12px;">
             @csrf
@@ -131,24 +141,93 @@
                     <input type="file" name="foto_dokumentasi[]" accept="image/*" multiple class="form-control">
                 </div>
             </div>
+
             <div class="form-group">
-                <label>Hasil Perjalanan Dinas *</label>
-                <textarea name="hasil_perjalanan" rows="4" class="form-control" placeholder="Tuliskan pelaksanaan kegiatan, temuan/hasil di lapangan, dan capaian..." required>{{ old('hasil_perjalanan', $lpd?->hasil_perjalanan) }}</textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <label style="margin:0;">Rincian Laporan Kegiatan (Format Tabel LPD) *</label>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addLpdRow()">+ Tambah Baris</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table id="lpd-rincian-table" style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr>
+                                <th style="width:45px; text-align:center;">No</th>
+                                <th style="width:140px;">Jam *</th>
+                                <th>Uraian Laporan Kegiatan *</th>
+                                <th style="width:140px;">Keterangan</th>
+                                <th style="width:70px; text-align:center;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lpd-rincian-body">
+                            @foreach($rincianRows as $i => $row)
+                                <tr class="lpd-row">
+                                    <td class="lpd-no" style="text-align:center; font-weight:600;">{{ $i + 1 }}.</td>
+                                    <td><input type="text" name="rincian[{{ $i }}][jam]" value="{{ $row['jam'] ?? '' }}" class="form-control" placeholder="09.00-09.30" required></td>
+                                    <td><textarea name="rincian[{{ $i }}][uraian]" rows="2" class="form-control" placeholder="Tuliskan uraian kegiatan..." required>{{ $row['uraian'] ?? '' }}</textarea></td>
+                                    <td><input type="text" name="rincian[{{ $i }}][keterangan]" value="{{ $row['keterangan'] ?? '-' }}" class="form-control" placeholder="-"></td>
+                                    <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" onclick="removeLpdRow(this)">Hapus</button></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            <div class="form-group">
-                <label>Tindak Lanjut / Catatan (Opsional)</label>
-                <textarea name="tindak_lanjut" rows="2" class="form-control" placeholder="Tindak lanjut atau catatan tambahan bila ada...">{{ old('tindak_lanjut', $lpd?->tindak_lanjut) }}</textarea>
-            </div>
+
             <div>
                 <button type="submit" class="btn btn-primary">Simpan LPD &amp; Dokumentasi</button>
             </div>
         </form>
+
+        <script>
+        function reindexLpdRows() {
+            const rows = document.querySelectorAll('#lpd-rincian-body .lpd-row');
+            rows.forEach((tr, idx) => {
+                tr.querySelector('.lpd-no').textContent = (idx + 1) + '.';
+                tr.querySelectorAll('input, textarea').forEach(el => {
+                    el.name = el.name.replace(/rincian\[\d+\]/, `rincian[${idx}]`);
+                });
+            });
+        }
+        function addLpdRow() {
+            const tbody = document.getElementById('lpd-rincian-body');
+            const idx = tbody.querySelectorAll('.lpd-row').length;
+            const tr = document.createElement('tr');
+            tr.className = 'lpd-row';
+            tr.innerHTML = `
+                <td class="lpd-no" style="text-align:center; font-weight:600;">${idx + 1}.</td>
+                <td><input type="text" name="rincian[${idx}][jam]" class="form-control" placeholder="09.30-10.30" required></td>
+                <td><textarea name="rincian[${idx}][uraian]" rows="2" class="form-control" placeholder="Tuliskan uraian kegiatan..." required></textarea></td>
+                <td><input type="text" name="rincian[${idx}][keterangan]" value="-" class="form-control" placeholder="-"></td>
+                <td style="text-align:center;"><button type="button" class="btn btn-danger btn-sm" onclick="removeLpdRow(this)">Hapus</button></td>
+            `;
+            tbody.appendChild(tr);
+        }
+        function removeLpdRow(btn) {
+            const tbody = document.getElementById('lpd-rincian-body');
+            if (tbody.querySelectorAll('.lpd-row').length <= 1) return;
+            btn.closest('tr').remove();
+            reindexLpdRows();
+        }
+        </script>
     @elseif($lpd)
         <div style="display:flex; flex-direction:column; gap:8px;">
             <div><strong>Tanggal Pelaksanaan:</strong> {{ $lpd->tanggal_pelaksanaan?->format('d M Y') ?? '-' }}</div>
-            <div><strong>Hasil Perjalanan:</strong><br><span style="white-space:pre-line;">{{ $lpd->hasil_perjalanan }}</span></div>
-            @if($lpd->tindak_lanjut)
-                <div><strong>Tindak Lanjut:</strong><br><span style="white-space:pre-line;">{{ $lpd->tindak_lanjut }}</span></div>
+            @if(!empty($lpd->rincian_kegiatan))
+                <table>
+                    <thead><tr><th style="width:45px;">No</th><th style="width:130px;">Jam</th><th>Uraian Laporan Kegiatan</th><th style="width:130px;">Keterangan</th></tr></thead>
+                    <tbody>
+                        @foreach($lpd->rincian_kegiatan as $i => $row)
+                            <tr>
+                                <td>{{ $i + 1 }}.</td>
+                                <td>{{ $row['jam'] ?? '-' }}</td>
+                                <td style="white-space:pre-line;">{{ $row['uraian'] ?? '-' }}</td>
+                                <td>{{ $row['keterangan'] ?? '-' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @else
+                <div><strong>Hasil Perjalanan:</strong><br><span style="white-space:pre-line;">{{ $lpd->hasil_perjalanan }}</span></div>
             @endif
         </div>
     @else

@@ -13,6 +13,7 @@ class LaporanPerjalananDinas extends Model
         'surat_tugas_peserta_id',
         'user_id',
         'tanggal_pelaksanaan',
+        'rincian_kegiatan',
         'hasil_perjalanan',
         'tindak_lanjut',
         'dokumentasi',
@@ -22,6 +23,7 @@ class LaporanPerjalananDinas extends Model
     {
         return [
             'tanggal_pelaksanaan' => 'date',
+            'rincian_kegiatan' => 'array',
             'dokumentasi' => 'array',
         ];
     }

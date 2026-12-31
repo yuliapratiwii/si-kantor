@@ -32,11 +32,27 @@ class LpdController extends Controller
 
         $validated = $request->validate([
             'tanggal_pelaksanaan' => ['nullable', 'date'],
-            'hasil_perjalanan' => ['required', 'string'],
-            'tindak_lanjut' => ['nullable', 'string'],
+            'rincian' => ['required', 'array', 'min:1'],
+            'rincian.*.jam' => ['required', 'string', 'max:50'],
+            'rincian.*.uraian' => ['required', 'string'],
+            'rincian.*.keterangan' => ['nullable', 'string', 'max:255'],
             'foto_dokumentasi' => ['nullable', 'array', 'max:10'],
             'foto_dokumentasi.*' => ['image', 'max:5120'],
         ]);
+
+        $rincian = collect($validated['rincian'])
+            ->map(fn ($row) => [
+                'jam' => trim((string) ($row['jam'] ?? '')),
+                'uraian' => trim((string) ($row['uraian'] ?? '')),
+                'keterangan' => filled($row['keterangan'] ?? null) ? trim((string) $row['keterangan']) : '-',
+            ])
+            ->filter(fn ($row) => $row['jam'] !== '' || $row['uraian'] !== '')
+            ->values()
+            ->all();
+
+        $ringkasan = collect($rincian)
+            ->map(fn ($r) => trim($r['jam'] . ' ' . $r['uraian']))
+            ->implode("\n");
 
         $existing = $peserta->laporanPerjalananDinas;
         $fotos = $existing?->dokumentasi ?? [];
@@ -52,8 +68,9 @@ class LpdController extends Controller
             [
                 'user_id' => Auth::id(),
                 'tanggal_pelaksanaan' => $validated['tanggal_pelaksanaan'] ?? $peserta->suratTugas?->tanggal_mulai,
-                'hasil_perjalanan' => $validated['hasil_perjalanan'],
-                'tindak_lanjut' => $validated['tindak_lanjut'] ?? null,
+                'rincian_kegiatan' => $rincian,
+                'hasil_perjalanan' => $ringkasan,
+                'tindak_lanjut' => null,
                 'dokumentasi' => array_values($fotos),
             ]
         );

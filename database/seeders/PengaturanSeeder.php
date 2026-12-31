@@ -15,7 +15,7 @@ class PengaturanSeeder extends Seeder
             ['digit_urut', '3', 'Jumlah digit nol di depan nomor urut (contoh: 3 -> 001)'],
             ['format_surat_keluar', 'B-{urut}/{satker}/{kode_arsip}/{tahun}', 'Format nomor Surat Keluar umum'],
             ['format_nota_dinas', '{urut}/{satker}/{kode_arsip}/{tahun}', 'Format nomor Nota Dinas'],
-            ['format_sk', 'SK-{urut}/{satker}/{kode_arsip}/{tahun}', 'Format nomor Surat Keputusan (SK)'],
+            ['format_sk', '{urut}', 'Format nomor Surat Keputusan (SK) - nomor urut tersendiri'],
             ['format_bast', '{urut}/BAST-BMN/{satker}/{tahun}', 'Format nomor Berita Acara Serah Terima (BAST)'],
             ['format_surat_tugas', '{urut}/{satker}/{kode_arsip}/{tahun}', 'Format nomor Surat Tugas (tanpa awalan B-)'],
             ['format_spd', '{urut}/{satker}/SPD/{kode_arsip}/{tahun}', 'Format nomor Surat Perjalanan Dinas (SPD)'],

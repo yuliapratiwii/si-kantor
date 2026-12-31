@@ -18,6 +18,8 @@ class PenomoranService
         'Nota Dinas' => 'NOTA_DINAS',
         'BAST' => 'BAST',
         'Surat Tugas' => 'SURAT_TUGAS',
+        'SK' => 'SK',
+        'Surat Keputusan (SK)' => 'SK',
     ];
 
     public function resolveJenisUrutan(string $jenis): string
@@ -562,6 +564,7 @@ class PenomoranService
     {
         return match ($jenis) {
             'Nota Dinas' => Pengaturan::getValue('format_nota_dinas', '{urut}/{satker}/{kode_arsip}/{tahun}'),
+            'SK', 'Surat Keputusan (SK)' => Pengaturan::getValue('format_sk', '{urut}'),
             'BAST' => Pengaturan::getValue('format_bast', '{urut}/BAST-BMN/{satker}/{tahun}'),
             'Surat Tugas' => Pengaturan::getValue('format_surat_tugas', '{urut}/{satker}/{kode_arsip}/{tahun}'),
             default => Pengaturan::getValue('format_surat_keluar', 'B-{urut}/{satker}/{kode_arsip}/{tahun}'),

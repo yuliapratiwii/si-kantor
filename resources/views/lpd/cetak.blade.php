@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Laporan Perjalanan Dinas · {{ $peserta->nama_lengkap }}</title>
 <style>
-  @page { margin: 18mm 18mm 18mm 18mm; }
+  @page { size: A4 portrait; margin: 18mm 18mm 18mm 18mm; }
   body {
     font-family: "DejaVu Sans", Arial, sans-serif;
     font-size: 10pt;
